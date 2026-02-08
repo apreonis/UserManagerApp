@@ -1,0 +1,190 @@
+﻿@model IEnumerable<UserManagementApp.Models.User>
+
+@{
+    ViewData["Title"] = "Users";
+    Layout = "_Layout";
+}
+
+<div class="container-fluid mt-4">
+    <div class="card shadow mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h5 class="mb-0">User Management</h5>
+            <a href="@Url.Action("Logout", "Account")" class="btn btn-outline-secondary btn-sm">
+                Logout
+            </a>
+        </div>
+        <div class="card-body">
+            <div class="mb-4">
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-warning" onclick="performAction('block')"
+                            data-bs-toggle="tooltip" title="Block selected" id="blockBtn" disabled>
+                        Block
+                    </button>
+                    <button type="button" class="btn btn-success" onclick="performAction('unblock')"
+                            data-bs-toggle="tooltip" title="Unblock selected" id="unblockBtn" disabled>
+                        <i class="bi bi-unlock"></i>
+                    </button>
+                    <button type="button" class="btn btn-danger" onclick="performAction('delete')"
+                            data-bs-toggle="tooltip" title="Delete selected" id="deleteBtn" disabled>
+                        <i class="bi bi-trash"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" onclick="deleteUnverified()"
+                            data-bs-toggle="tooltip" title="Delete unverified">
+                        <i class="bi bi-person-x"></i>
+                    </button>
+                </div>
+
+                @if (TempData["SuccessMessage"] != null)
+                {
+                    <div class="alert alert-success alert-dismissible fade show mt-3" role="alert">
+                        @TempData["SuccessMessage"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @if (TempData["ErrorMessage"] != null)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+                        @TempData["ErrorMessage"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+            </div>
+
+            <form id="usersForm" method="post">
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 50px;">
+                                    <input class="form-check-input" type="checkbox"
+                                           id="selectAll" onchange="toggleSelectAll(this)">
+                                </th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Status</th>
+                                <th>Last Login</th>
+                                <th>Registered At</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var user in Model)
+                            {
+                                <tr>
+                                    <td>
+                                        <input class="form-check-input user-checkbox"
+                                               type="checkbox"
+                                               name="selectedUserIds"
+                                               value="@user.Id"
+                                               onchange="updateToolbar()">
+                                    </td>
+                                    <td class="align-middle">@user.Name</td>
+                                    <td class="align-middle">@user.Email</td>
+                                    <td class="align-middle">
+                                        @if (user.Status == UserManagementApp.Models.UserStatus.Active)
+                                        {
+                                            <span class="badge bg-success">Active</span>
+                                        }
+                                        else if (user.Status == UserManagementApp.Models.UserStatus.Unverified)
+                                        {
+                                            <span class="badge bg-warning text-dark">Unverified</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger">Blocked</span>
+                                        }
+                                    </td>
+                                    <td class="align-middle">
+                                        @if (user.LastLogin.HasValue)
+                                        {
+                                            <span>@user.LastLogin.Value.ToString("MMM dd, yyyy HH:mm")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">Never</span>
+                                        }
+                                    </td>
+                                    <td class="align-middle">
+                                        @user.RegisteredAt.ToString("MMM dd, yyyy")
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleSelectAll(checkbox) {
+            const checkboxes = document.querySelectorAll('.user-checkbox');
+            checkboxes.forEach(cb => cb.checked = checkbox.checked);
+            updateToolbar();
+        }
+
+        function updateToolbar() {
+            const selected = document.querySelectorAll('.user-checkbox:checked').length;
+            document.getElementById('blockBtn').disabled = selected === 0;
+            document.getElementById('unblockBtn').disabled = selected === 0;
+            document.getElementById('deleteBtn').disabled = selected === 0;
+        }
+
+        function performAction(action) {
+            const form = document.getElementById('usersForm');
+            const selectedIds = getSelectedIds();
+
+            if (selectedIds.length === 0) {
+                alert('Select users first');
+                return;
+            }
+
+            selectedIds.forEach(id => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'selectedUserIds';
+                input.value = id;
+                form.appendChild(input);
+            });
+
+            switch(action) {
+                case 'block':
+                    form.action = '@Url.Action("BlockUsers", "Users")';
+                    break;
+                case 'unblock':
+                    form.action = '@Url.Action("UnblockUsers", "Users")';
+                    break;
+                case 'delete':
+                    if (!confirm('Delete selected users?')) return;
+                    form.action = '@Url.Action("DeleteUsers", "Users")';
+                    break;
+            }
+
+            form.submit();
+        }
+
+        function deleteUnverified() {
+            if (!confirm('Delete all unverified users?')) return;
+
+            const form = document.getElementById('usersForm');
+            form.action = '@Url.Action("DeleteUnverified", "Users")';
+            form.submit();
+        }
+
+        function getSelectedIds() {
+            const checkboxes = document.querySelectorAll('.user-checkbox:checked');
+            return Array.from(checkboxes).map(cb => parseInt(cb.value));
+        }
+
+        function getUniqIdValue() {
+            return 'id-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            updateToolbar();
+            var tooltips = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltips.forEach(t => new bootstrap.Tooltip(t));
+        });
+    </script>
+}
